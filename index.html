@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+<meta name="theme-color" content="#2d6a4f"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="My Plants"/>
+<link rel="manifest" href="manifest.json"/>
+<title>My Plants</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;1,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<style>
+:root {
+  --bg: #0e1a13;
+  --bg2: #162119;
+  --bg3: #1e2e24;
+  --card: #1a2a20;
+  --card2: #223028;
+  --green: #4ade80;
+  --green2: #2d6a4f;
+  --green3: #86efac;
+  --amber: #fbbf24;
+  --red: #f87171;
+  --text: #e8f5e0;
+  --text2: #8fad96;
+  --text3: #5a7a62;
+  --border: rgba(74,222,128,0.12);
+  --border2: rgba(74,222,128,0.22);
+  --radius: 16px;
+  --radius-sm: 10px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif; overflow: hidden; }
+
+/* Layout */
+#app { display: flex; flex-direction: column; height: 100%; padding-top: var(--safe-top); }
+.topbar { display: flex; align-items: center; justify-content: space-between; padding: 18px 20px 10px; flex-shrink: 0; }
+.topbar-title { font-family: 'Fraunces', serif; font-size: 26px; font-weight: 600; color: var(--text); letter-spacing: -0.5px; }
+.topbar-title em { font-style: italic; color: var(--green); }
+.topbar-actions { display: flex; gap: 8px; }
+.icon-btn { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--border2); background: var(--card); display: flex; align-items: center; justify-content: center; cursor: pointer; color: var(--green); font-size: 18px; transition: background 0.15s; }
+.icon-btn:hover, .icon-btn:active { background: var(--card2); }
+
+/* Stats bar */
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0 16px 12px; flex-shrink: 0; }
+.stat { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; }
+.stat-label { font-size: 11px; color: var(--text3); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 2px; }
+.stat-val { font-family: 'Fraunces', serif; font-size: 24px; font-weight: 600; }
+.stat-val.danger { color: var(--red); }
+.stat-val.warn { color: var(--amber); }
+.stat-val.good { color: var(--green); }
+
+/* Nav tabs */
+.tabs { display: flex; gap: 0; padding: 0 16px 12px; flex-shrink: 0; }
+.tab { flex: 1; padding: 8px 4px; border: 1px solid var(--border); background: var(--card); font-size: 13px; color: var(--text2); cursor: pointer; transition: all 0.15s; font-family: 'DM Sans', sans-serif; }
+.tab:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+.tab:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.tab.active { background: var(--green2); color: var(--text); border-color: var(--green2); }
+
+/* Scrollable content */
+.content { flex: 1; overflow-y: auto; padding: 0 16px; padding-bottom: calc(80px + var(--safe-bottom)); }
+
+/* Plant cards */
+.plant-list { display: flex; flex-direction: column; gap: 10px; }
+.plant-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: background 0.15s; position: relative; overflow: hidden; }
+.plant-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+.plant-card.status-ok::before { background: var(--green); }
+.plant-card.status-today::before { background: var(--amber); }
+.plant-card.status-overdue::before { background: var(--red); }
+.plant-card:active { background: var(--card2); }
+.plant-emoji { font-size: 36px; flex-shrink: 0; }
+.plant-body { flex: 1; min-width: 0; }
+.plant-name { font-size: 16px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plant-sub { font-size: 12px; color: var(--text2); margin-top: 2px; }
+.plant-id-badge { font-size: 10px; font-family: monospace; background: var(--bg3); color: var(--text3); padding: 2px 6px; border-radius: 4px; margin-top: 4px; display: inline-block; }
+.plant-status { font-size: 12px; font-weight: 500; white-space: nowrap; flex-shrink: 0; padding: 4px 10px; border-radius: 20px; }
+.status-ok .plant-status { background: rgba(74,222,128,0.12); color: var(--green3); }
+.status-today .plant-status { background: rgba(251,191,36,0.12); color: var(--amber); }
+.status-overdue .plant-status { background: rgba(248,113,113,0.12); color: var(--red); }
+
+/* FAB */
+.fab { position: fixed; bottom: calc(20px + var(--safe-bottom)); right: 20px; width: 58px; height: 58px; border-radius: 50%; background: var(--green2); border: none; color: var(--text); font-size: 26px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 24px rgba(45,106,79,0.5); transition: transform 0.15s; z-index: 10; }
+.fab:active { transform: scale(0.93); }
+
+/* Empty state */
+.empty { text-align: center; padding: 60px 20px; }
+.empty-icon { font-size: 60px; margin-bottom: 16px; opacity: 0.5; }
+.empty-text { color: var(--text2); font-size: 15px; line-height: 1.6; }
+
+/* Modal / Sheet */
+.sheet-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); z-index: 50; display: flex; flex-direction: column; justify-content: flex-end; backdrop-filter: blur(4px); opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+.sheet-overlay.open { opacity: 1; pointer-events: all; }
+.sheet { background: var(--bg2); border-radius: 24px 24px 0 0; padding: 0 20px calc(20px + var(--safe-bottom)); max-height: 92vh; overflow-y: auto; transform: translateY(100%); transition: transform 0.3s cubic-bezier(.32,.72,0,1); }
+.sheet-overlay.open .sheet { transform: translateY(0); }
+.sheet-handle { width: 36px; height: 4px; background: var(--border2); border-radius: 2px; margin: 12px auto 20px; }
+.sheet-title { font-family: 'Fraunces', serif; font-size: 22px; font-weight: 600; margin-bottom: 20px; color: var(--text); }
+
+/* Form */
+.field { margin-bottom: 16px; }
+.field label { display: block; font-size: 12px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text3); margin-bottom: 6px; }
+.field input, .field select { width: 100%; background: var(--card); border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 12px 14px; font-size: 15px; color: var(--text); font-family: 'DM Sans', sans-serif; outline: none; }
+.field input:focus, .field select:focus { border-color: var(--green); }
+.field select option { background: var(--card); }
+.emoji-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.emoji-opt { font-size: 26px; text-align: center; padding: 6px 2px; border-radius: 8px; border: 2px solid transparent; cursor: pointer; transition: all 0.1s; }
+.emoji-opt.sel { border-color: var(--green); background: rgba(74,222,128,0.1); }
+
+/* Buttons */
+.btn { width: 100%; padding: 14px; border-radius: var(--radius-sm); border: none; font-size: 15px; font-weight: 500; font-family: 'DM Sans', sans-serif; cursor: pointer; transition: opacity 0.15s; }
+.btn-primary { background: var(--green2); color: var(--text); }
+.btn-danger { background: rgba(248,113,113,0.15); color: var(--red); border: 1px solid rgba(248,113,113,0.3); }
+.btn-ghost { background: var(--card); color: var(--text2); border: 1px solid var(--border2); }
+.btn:active { opacity: 0.75; }
+.btn + .btn { margin-top: 8px; }
+
+/* Detail view */
+.detail-hero { text-align: center; padding: 20px 0 10px; }
+.detail-emoji { font-size: 72px; display: block; }
+.detail-name { font-family: 'Fraunces', serif; font-size: 28px; font-weight: 600; margin-top: 8px; }
+.detail-id { font-size: 12px; color: var(--text3); font-family: monospace; margin-top: 4px; }
+.detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 16px 0; }
+.detail-stat { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; }
+.detail-stat-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3); margin-bottom: 4px; }
+.detail-stat-val { font-family: 'Fraunces', serif; font-size: 20px; font-weight: 600; color: var(--text); }
+.water-big-btn { width: 100%; padding: 16px; background: linear-gradient(135deg, #1a5c38, #2d6a4f); border: 1px solid rgba(74,222,128,0.3); border-radius: var(--radius); color: var(--green3); font-size: 16px; font-weight: 500; font-family: 'DM Sans', sans-serif; cursor: pointer; margin: 8px 0; transition: opacity 0.15s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.water-big-btn:active { opacity: 0.75; }
+.qr-section { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin: 8px 0; text-align: center; }
+.qr-label { font-size: 12px; color: var(--text2); margin-bottom: 12px; }
+#qr-display { display: inline-block; padding: 10px; background: white; border-radius: 8px; }
+.qr-hint { font-size: 11px; color: var(--text3); margin-top: 8px; }
+
+/* Scanner */
+.scanner-wrap { position: relative; width: 100%; border-radius: var(--radius); overflow: hidden; background: #000; }
+#scanner-video { width: 100%; display: block; }
+.scanner-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.scanner-frame { width: 200px; height: 200px; border: 2px solid var(--green); border-radius: 12px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.5); }
+.scanner-line { width: 100%; height: 2px; background: var(--green); animation: scan 2s linear infinite; position: absolute; top: 0; box-shadow: 0 0 8px var(--green); }
+@keyframes scan { 0% { top: 0; } 100% { top: 198px; } }
+.scanner-status { text-align: center; padding: 12px; font-size: 14px; color: var(--text2); }
+#scan-result { text-align: center; padding: 16px; }
+
+/* History */
+.history-list { list-style: none; }
+.history-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.history-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+.history-text { font-size: 13px; color: var(--text2); }
+.history-date { font-size: 12px; color: var(--text3); margin-left: auto; }
+
+/* Notification */
+.toast { position: fixed; top: calc(20px + var(--safe-top)); left: 50%; transform: translateX(-50%) translateY(-80px); background: var(--green2); color: var(--text); padding: 10px 20px; border-radius: 20px; font-size: 14px; z-index: 200; transition: transform 0.3s cubic-bezier(.32,.72,0,1); white-space: nowrap; }
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+/* View pages */
+.view { display: none; }
+.view.active { display: block; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <div class="topbar-title">My <em>Plants</em></div>
+    <div class="topbar-actions">
+      <button class="icon-btn" onclick="openScanner()" title="Scan QR">&#x1F4F7;</button>
+      <button class="icon-btn" onclick="showInstallTip()" title="Install app" id="install-btn" style="display:none">&#x2B07;</button>
+    </div>
+  </div>
+
+  <div class="stats">
+    <div class="stat"><div class="stat-label">Plants</div><div class="stat-val good" id="st-total">0</div></div>
+    <div class="stat"><div class="stat-label">Need water</div><div class="stat-val danger" id="st-due">0</div></div>
+    <div class="stat"><div class="stat-label">Healthy</div><div class="stat-val good" id="st-ok">0</div></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('all', this)">All plants</button>
+    <button class="tab" onclick="switchTab('due', this)">Need water</button>
+    <button class="tab" onclick="switchTab('ok', this)">Healthy</button>
+  </div>
+
+  <div class="content" id="main-content">
+    <div class="plant-list" id="plant-list"></div>
+  </div>
+
+  <button class="fab" onclick="openAddSheet()">&#43;</button>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- Add plant sheet -->
+<div class="sheet-overlay" id="add-sheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">New plant</div>
+    <div class="field">
+      <label>Pick an emoji</label>
+      <div class="emoji-grid" id="emoji-grid"></div>
+    </div>
+    <div class="field"><label>Plant name *</label><input type="text" id="f-name" placeholder="e.g. Monstera deliciosa"/></div>
+    <div class="field"><label>Nickname / location</label><input type="text" id="f-loc" placeholder="e.g. Bedroom shelf"/></div>
+    <div class="field">
+      <label>Water every</label>
+      <select id="f-freq">
+        <option value="1">Every day</option>
+        <option value="2">Every 2 days</option>
+        <option value="3">Every 3 days</option>
+        <option value="5">Every 5 days</option>
+        <option value="7" selected>Every week</option>
+        <option value="10">Every 10 days</option>
+        <option value="14">Every 2 weeks</option>
+        <option value="21">Every 3 weeks</option>
+        <option value="30">Every month</option>
+      </select>
+    </div>
+    <div class="field"><label>Notes (optional)</label><input type="text" id="f-notes" placeholder="e.g. Needs indirect sunlight"/></div>
+    <button class="btn btn-primary" onclick="addPlant()" style="margin-top:4px">Add plant</button>
+    <button class="btn btn-ghost" onclick="closeSheet('add-sheet')" style="margin-top:8px">Cancel</button>
+  </div>
+</div>
+
+<!-- Plant detail sheet -->
+<div class="sheet-overlay" id="detail-sheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div id="detail-content"></div>
+  </div>
+</div>
+
+<!-- Scanner sheet -->
+<div class="sheet-overlay" id="scan-sheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">Scan plant QR</div>
+    <div class="scanner-wrap">
+      <video id="scanner-video" playsinline autoplay muted></video>
+      <div class="scanner-overlay">
+        <div class="scanner-frame" style="position:relative;overflow:hidden">
+          <div class="scanner-line"></div>
+        </div>
+      </div>
+    </div>
+    <div class="scanner-status" id="scan-status">Point camera at a plant QR code</div>
+    <div id="scan-result"></div>
+    <button class="btn btn-ghost" onclick="closeScanner()" style="margin-top:12px">Close</button>
+  </div>
+</div>
+
+<!-- Install tip sheet -->
+<div class="sheet-overlay" id="install-sheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title">Install on your phone</div>
+    <div style="color:var(--text2);font-size:15px;line-height:1.7;margin-bottom:20px">
+      <p style="margin-bottom:12px"><strong style="color:var(--text)">iOS (Safari)</strong><br>Tap the Share button ↑ at the bottom of Safari, then choose <em>Add to Home Screen</em>.</p>
+      <p><strong style="color:var(--text)">Android (Chrome)</strong><br>Tap the three-dot menu ⋮, then choose <em>Add to Home Screen</em> or <em>Install app</em>.</p>
+    </div>
+    <button class="btn btn-ghost" onclick="closeSheet('install-sheet')">Got it</button>
+  </div>
+</div>
+
+<script>
+const EMOJIS = ['🌱','🌿','🍀','🌵','🌴','🌳','🌲','🪴','🌺','🌸','🌻','🌹','🌷','🪷','🍃','🫛','🌾','🎋','🎍','🪸','🧊','🫧'];
+let plants = [];
+let selectedEmoji = EMOJIS[0];
+let currentTab = 'all';
+let scanStream = null;
+let scanInterval = null;
+let deferredInstall = null;
+
+// Persist
+function save() { localStorage.setItem('pwa_plants_v1', JSON.stringify(plants)); }
+function load() {
+  try { plants = JSON.parse(localStorage.getItem('pwa_plants_v1') || '[]'); } catch(e) { plants = []; }
+}
+
+// IDs
+function genId() { return 'PLT-' + Math.random().toString(36).substr(2,6).toUpperCase(); }
+
+// Days logic
+function daysLeft(p) {
+  const last = new Date(p.lastWatered);
+  const next = new Date(last.getTime() + p.freq * 86400000);
+  return Math.ceil((next - Date.now()) / 86400000);
+}
+function statusOf(p) {
+  const d = daysLeft(p);
+  if (d < 0) return 'overdue';
+  if (d === 0) return 'today';
+  return 'ok';
+}
+function statusLabel(p) {
+  const d = daysLeft(p);
+  if (d < 0) return `${Math.abs(d)}d overdue`;
+  if (d === 0) return 'Water today';
+  return `in ${d}d`;
+}
+function statusClass(p) {
+  const s = statusOf(p);
+  return s === 'overdue' ? 'status-overdue' : s === 'today' ? 'status-today' : 'status-ok';
+}
+
+// Stats
+function updateStats() {
+  const overdue = plants.filter(p => daysLeft(p) <= 0).length;
+  document.getElementById('st-total').textContent = plants.length;
+  document.getElementById('st-due').textContent = overdue;
+  document.getElementById('st-ok').textContent = plants.length - overdue;
+}
+
+// Tab filter
+function switchTab(tab, el) {
+  currentTab = tab;
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  renderList();
+}
+
+// Render
+function renderList() {
+  const el = document.getElementById('plant-list');
+  let list = [...plants].sort((a,b) => daysLeft(a) - daysLeft(b));
+  if (currentTab === 'due') list = list.filter(p => daysLeft(p) <= 0);
+  if (currentTab === 'ok') list = list.filter(p => daysLeft(p) > 0);
+
+  if (!list.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">🌱</div><div class="empty-text">${plants.length ? 'No plants in this category' : 'No plants yet.<br>Tap + to add your first plant!'}</div></div>`;
+    return;
+  }
+  el.innerHTML = list.map(p => `
+    <div class="plant-card ${statusClass(p)}" onclick="openDetail('${p.id}')">
+      <div class="plant-emoji">${p.emoji}</div>
+      <div class="plant-body">
+        <div class="plant-name">${esc(p.name)}</div>
+        <div class="plant-sub">${esc(p.loc || '')}${p.loc ? ' · ' : ''}every ${p.freq}d</div>
+        <div class="plant-id-badge">${p.id}</div>
+      </div>
+      <div class="plant-status">${statusLabel(p)}</div>
+    </div>`).join('');
+  updateStats();
+}
+
+// Emoji grid
+function renderEmojiGrid() {
+  document.getElementById('emoji-grid').innerHTML = EMOJIS.map(e =>
+    `<div class="emoji-opt${e===selectedEmoji?' sel':''}" onclick="selEmoji('${e}')">${e}</div>`
+  ).join('');
+}
+function selEmoji(e) { selectedEmoji = e; renderEmojiGrid(); }
+
+// Add plant
+function openAddSheet() {
+  selectedEmoji = EMOJIS[0];
+  ['f-name','f-loc','f-notes'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-freq').value = '7';
+  renderEmojiGrid();
+  openSheet('add-sheet');
+}
+function addPlant() {
+  const name = document.getElementById('f-name').value.trim();
+  if (!name) { document.getElementById('f-name').focus(); toast('Please enter a plant name'); return; }
+  const p = {
+    id: genId(),
+    emoji: selectedEmoji,
+    name,
+    loc: document.getElementById('f-loc').value.trim(),
+    freq: parseInt(document.getElementById('f-freq').value),
+    notes: document.getElementById('f-notes').value.trim(),
+    lastWatered: new Date().toISOString(),
+    history: [new Date().toISOString()]
+  };
+  plants.unshift(p);
+  save(); renderList(); closeSheet('add-sheet');
+  toast(`${p.emoji} ${p.name} added!`);
+}
+
+// Detail
+function openDetail(id) {
+  const p = plants.find(x => x.id === id);
+  if (!p) return;
+  const d = daysLeft(p);
+  const sc = statusClass(p);
+  const hist = (p.history||[]).slice(-5).reverse();
+  document.getElementById('detail-content').innerHTML = `
+    <div class="detail-hero">
+      <span class="detail-emoji">${p.emoji}</span>
+      <div class="detail-name">${esc(p.name)}</div>
+      <div class="detail-id">${p.id}</div>
+    </div>
+    <div class="detail-grid">
+      <div class="detail-stat"><div class="detail-stat-label">Status</div><div class="detail-stat-val ${sc.replace('status-','')}">${statusLabel(p)}</div></div>
+      <div class="detail-stat"><div class="detail-stat-label">Frequency</div><div class="detail-stat-val">Every ${p.freq}d</div></div>
+      ${p.loc ? `<div class="detail-stat"><div class="detail-stat-label">Location</div><div class="detail-stat-val" style="font-size:14px;padding-top:4px">${esc(p.loc)}</div></div>` : ''}
+      ${p.notes ? `<div class="detail-stat"><div class="detail-stat-label">Notes</div><div class="detail-stat-val" style="font-size:13px;padding-top:4px">${esc(p.notes)}</div></div>` : ''}
+    </div>
+    <button class="water-big-btn" onclick="waterPlant('${id}')">💧 Mark as watered</button>
+    <div class="qr-section">
+      <div class="qr-label">Plant QR Code — print and stick on the pot</div>
+      <div id="qr-display"></div>
+      <div class="qr-hint">Scan with the app camera to pull up this plant instantly</div>
+    </div>
+    ${hist.length ? `<div style="margin-top:16px">
+      <div class="detail-stat-label" style="margin-bottom:8px">Watering history</div>
+      <ul class="history-list">${hist.map(h => `<li class="history-item"><div class="history-dot"></div><div class="history-text">Watered</div><div class="history-date">${fmtDate(h)}</div></li>`).join('')}</ul>
+    </div>` : ''}
+    <button class="btn btn-danger" onclick="deletePlant('${id}')" style="margin-top:16px">Remove plant</button>
+    <button class="btn btn-ghost" onclick="closeSheet('detail-sheet')" style="margin-top:8px">Close</button>
+  `;
+  openSheet('detail-sheet');
+  // Build QR after render
+  setTimeout(() => {
+    const el = document.getElementById('qr-display');
+    if (el && window.QRCode) {
+      el.innerHTML = '';
+      new QRCode(el, { text: p.id, width: 160, height: 160, colorDark: '#000', colorLight: '#fff', correctLevel: QRCode.CorrectLevel.H });
+    }
+  }, 100);
+}
+
+function waterPlant(id) {
+  const p = plants.find(x => x.id === id);
+  if (!p) return;
+  const now = new Date().toISOString();
+  p.lastWatered = now;
+  p.history = [...(p.history||[]), now];
+  save(); renderList();
+  toast(`💧 ${p.name} watered!`);
+  closeSheet('detail-sheet');
+}
+
+function deletePlant(id) {
+  if (!confirm('Remove this plant?')) return;
+  plants = plants.filter(x => x.id !== id);
+  save(); renderList();
+  closeSheet('detail-sheet');
+  toast('Plant removed');
+}
+
+// QR Scanner
+function openScanner() {
+  document.getElementById('scan-status').textContent = 'Starting camera…';
+  document.getElementById('scan-result').innerHTML = '';
+  openSheet('scan-sheet');
+  startScan();
+}
+function closeScanner() {
+  stopScan();
+  closeSheet('scan-sheet');
+}
+async function startScan() {
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+    const video = document.getElementById('scanner-video');
+    video.srcObject = scanStream;
+    await video.play();
+    document.getElementById('scan-status').textContent = 'Point camera at a plant QR code';
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    scanInterval = setInterval(() => {
+      if (video.readyState !== video.HAVE_ENOUGH_DATA) return;
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      ctx.drawImage(video, 0, 0);
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const code = jsQR(img.data, img.width, img.height);
+      if (code) {
+        const found = plants.find(p => p.id === code.data.trim());
+        stopScan();
+        if (found) {
+          document.getElementById('scan-result').innerHTML = `<p style="color:var(--green);font-size:15px;margin-bottom:12px">✅ Found: ${found.emoji} ${esc(found.name)}</p>`;
+          setTimeout(() => { closeSheet('scan-sheet'); openDetail(found.id); }, 600);
+        } else {
+          document.getElementById('scan-result').innerHTML = `<p style="color:var(--red);font-size:14px">No plant found for ID: ${esc(code.data)}</p>`;
+          document.getElementById('scan-status').textContent = 'QR scanned but no match found';
+        }
+      }
+    }, 300);
+  } catch(e) {
+    document.getElementById('scan-status').textContent = 'Camera access denied. Please allow camera permission.';
+  }
+}
+function stopScan() {
+  if (scanInterval) { clearInterval(scanInterval); scanInterval = null; }
+  if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+  const v = document.getElementById('scanner-video');
+  v.srcObject = null;
+}
+
+// Sheets
+function openSheet(id) { document.getElementById(id).classList.add('open'); document.body.style.overflow='hidden'; }
+function closeSheet(id) { document.getElementById(id).classList.remove('open'); document.body.style.overflow=''; }
+document.querySelectorAll('.sheet-overlay').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) { if (el.id === 'scan-sheet') closeScanner(); else closeSheet(el.id); } });
+});
+
+// Toast
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+// Install prompt
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault(); deferredInstall = e;
+  document.getElementById('install-btn').style.display = 'flex';
+});
+function showInstallTip() {
+  if (deferredInstall) { deferredInstall.prompt(); }
+  else { openSheet('install-sheet'); }
+}
+
+// Helpers
+function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function fmtDate(iso) {
+  const d = new Date(iso);
+  return d.toLocaleDateString(undefined, { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' });
+}
+
+// Service Worker registration
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+// Init
+load();
+renderList();
+updateStats();
+</script>
+</body>
+</html>
